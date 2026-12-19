@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';script-src 'unsafe-inline';worker-src blob:;style-src 'unsafe-inline'"
+    />
+    <title>ColumnScope · CSV 数据剖析</title>
+    <!--css-->
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong><i>▥</i> ColumnScope</strong><small>LOCAL DATA PROFILER</small><span></span
+        ><button id="reset">恢复示例</button><button id="export" disabled>导出 JSON ↓</button>
+      </div>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <small>DATASET OVERVIEW</small>
+          <h1 id="name">数据概览</h1>
+          <p id="meta">文件仅在本地处理。</p>
+        </div>
+        <div class="upload">
+          <select id="sep" aria-label="导入分隔符">
+            <option value="">自动识别</option>
+            <option value=",">逗号</option>
+            <option value=";">分号</option>
+            <option value="tab">制表符</option>
+            <option value="|">竖线</option></select
+          ><button id="load">＋ 导入 CSV</button
+          ><input type="file" accept=".csv,.tsv,.txt" hidden id="file" />
+        </div>
+      </div>
+      <div role="status" id="status"></div>
+      <button id="cancel" hidden>取消计算</button>
+      <div id="metrics"></div>
+      <div class="grid">
+        <section>
+          <div class="row">
+            <h2>字段概览</h2>
+            <label><input type="checkbox" id="filter" /> 只看异常</label>
+          </div>
+          <div id="list"></div>
+          <div id="issues"></div>
+        </section>
+        <aside id="detail"></aside>
+      </div>
+      <footer>
+        拖入 UTF-8 文本，首行作为列名。最多 128 MiB、256
+        列。导出报告会包含观测值与原始样本，分享前请检查。
+      </footer>
+    </main>
+    <!--app-->
+  </body>
+</html>

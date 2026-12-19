@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';script-src 'unsafe-inline';worker-src blob:;style-src 'unsafe-inline'"
+    />
+    <title>ColumnScope · CSV 数据剖析</title>
+    <style>* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    14px/1.55 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  background: none;
+  border: 0;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #5780f6;
+  outline-offset: 2px;
+}
+small,
+code,
+pre {
+  font-family: Consolas, monospace;
+}
+small {
+  letter-spacing: 1.2px;
+  font-weight: 600;
+}
+.push {
+  flex: 1;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button {
+  transition:
+    background 0.16s,
+    color 0.15s;
+}
+:root {
+  --ink: #132d47;
+  --blue: #1d53bd;
+  --line: #dce2eb;
+  --muted: #617083;
+}
+body {
+  background: #f1f4f7;
+  color: var(--ink);
+}
+button,
+select {
+  padding: 9px 16px;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+button:hover {
+  background: #eaf1fc;
+}
+header {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+header > div,
+main {
+  width: min(1210px, 93%);
+  margin: auto;
+}
+header > div,
+.heading,
+.row,
+.upload,
+header strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header > div {
+  height: 72px;
+}
+header strong {
+  font: 800 23px Arial;
+  letter-spacing: -1px;
+}
+header i {
+  background: var(--blue);
+  color: white;
+  display: inline-block;
+  width: 33px;
+  text-align: center;
+  font: 23px/33px Arial;
+  border-radius: 8px;
+}
+header span {
+  flex: 1;
+}
+small {
+  color: var(--blue);
+  font-size: 12px;
+  letter-spacing: 1.4px;
+}
+header small {
+  color: var(--muted);
+  margin-left: 12px;
+}
+.heading,
+.row {
+  justify-content: space-between;
+}
+.heading {
+  margin: 34px 0 22px;
+}
+.heading > div:first-child {
+  min-width: 0;
+}
+h1 {
+  font-size: 29px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+p,
+footer {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+#load {
+  background: var(--blue);
+  color: white;
+  font-weight: 600;
+}
+#load:hover {
+  background: #153b88;
+}
+#status {
+  color: #b44128;
+  margin: 10px 0;
+}
+#metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 15px 0 19px;
+}
+#metrics div,
+section,
+aside {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 14px;
+  overflow: hidden;
+}
+#metrics div {
+  padding: 17px 23px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#metrics b {
+  display: block;
+  font: 600 32px/1.45 Arial;
+  color: var(--ink);
+  margin-top: 5px;
+  letter-spacing: -1px;
+}
+#metrics div:first-child {
+  background: #16395f;
+  color: #b9d5f8;
+}
+#metrics div:first-child b {
+  color: white;
+}
+#metrics div:last-child b,
+.warn {
+  color: #b64c27;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.68fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.row,
+aside {
+  padding: 22px 24px;
+}
+h2 {
+  font-size: 20px;
+}
+h3 {
+  font-size: 15px;
+  margin: 16px 0 9px;
+}
+label {
+  font-size: 13px;
+  color: var(--muted);
+}
+label input {
+  vertical-align: middle;
+}
+#list {
+  max-height: 510px;
+  overflow: auto;
+}
+.labels,
+.data {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.27fr 0.76fr 1.4fr 0.55fr;
+  gap: 16px;
+  align-items: center;
+  text-align: left;
+  padding: 16px 24px;
+  border: 0;
+  border-top: 1px solid #e9edf1;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.labels {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  background: #f7f9fb;
+  color: var(--muted);
+  font-size: 13px;
+  position: sticky;
+  top: 0;
+}
+.data[aria-pressed='true'] {
+  background: #ebf2ff;
+  color: #123d94;
+  box-shadow: inset 4px 0 var(--blue);
+}
+.bar,
+.freq {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font: 13px Consolas;
+}
+.bar em,
+.freq em {
+  flex: 1;
+  height: 7px;
+  background: #dfe5ee;
+  border-radius: 7px;
+  overflow: hidden;
+}
+em i {
+  display: block;
+  background: #37a287;
+  height: 100%;
+}
+.freq em i {
+  background: #6283db;
+}
+.freq span {
+  width: 35%;
+  overflow-wrap: anywhere;
+}
+.freq {
+  margin: 9px 0;
+}
+.freq b {
+  width: 48px;
+  text-align: right;
+}
+#issues {
+  padding: 17px 24px;
+  border-top: 1px solid var(--line);
+  color: #7f5a33;
+  background: #fffcf7;
+}
+#issues p {
+  margin-top: 4px;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 13px 14px;
+  background: #f3f6fa;
+  border-radius: 11px;
+  margin-top: 13px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.summary b {
+  display: block;
+  margin-top: 2px;
+  font: 600 16px Consolas;
+  color: var(--ink);
+}
+.sample {
+  display: flex;
+  gap: 17px;
+  margin: 5px 0;
+  font-size: 13px;
+}
+.sample span {
+  color: #a14425;
+  min-width: 87px;
+}
+aside {
+  overflow-wrap: anywhere;
+}
+aside p:last-child {
+  margin-top: 17px;
+}
+footer {
+  margin: 17px 0;
+}
+@media (max-width: 880px) {
+  .grid {
+    display: block;
+  }
+  aside {
+    margin-top: 16px;
+  }
+  .heading {
+    display: block;
+    margin-top: 20px;
+  }
+  .upload {
+    margin-top: 11px;
+  }
+  header small {
+    display: none;
+  }
+}
+
+.labels span:last-child,
+.data span:last-child {
+  text-align: right;
+}
+@media (max-width: 580px) {
+  header strong {
+    font-size: 17px;
+    gap: 5px;
+  }
+  header > div {
+    gap: 4px;
+    height: 58px;
+  }
+  header button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  h1 {
+    font-size: 23px;
+  }
+  #metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  #metrics div {
+    padding: 12px 15px;
+  }
+  #metrics b {
+    font-size: 24px;
+  }
+  .data,
+  .labels {
+    font-size: 12px;
+    padding: 13px 9px;
+    gap: 5px;
+    grid-template-columns: 1.2fr 0.72fr 1.33fr 0.66fr;
+  }
+  .bar {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .row,
+  aside,
+  #issues {
+    padding: 14px;
+  }
+}
+</style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong><i>▥</i> ColumnScope</strong><small>LOCAL DATA PROFILER</small><span></span
+        ><button id="reset">恢复示例</button><button id="export" disabled>导出 JSON ↓</button>
+      </div>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <small>DATASET OVERVIEW</small>
+          <h1 id="name">数据概览</h1>
+          <p id="meta">文件仅在本地处理。</p>
+        </div>
+        <div class="upload">
+          <select id="sep" aria-label="导入分隔符">
+            <option value="">自动识别</option>
+            <option value=",">逗号</option>
+            <option value=";">分号</option>
+            <option value="tab">制表符</option>
+            <option value="|">竖线</option></select
+          ><button id="load">＋ 导入 CSV</button
+          ><input type="file" accept=".csv,.tsv,.txt" hidden id="file" />
+        </div>
+      </div>
+      <div role="status" id="status"></div>
+      <button id="cancel" hidden>取消计算</button>
+      <div id="metrics"></div>
+      <div class="grid">
+        <section>
+          <div class="row">
+            <h2>字段概览</h2>
+            <label><input type="checkbox" id="filter" /> 只看异常</label>
+          </div>
+          <div id="list"></div>
+          <div id="issues"></div>
+        </section>
+        <aside id="detail"></aside>
+      </div>
+      <footer>
+        拖入 UTF-8 文本，首行作为列名。最多 128 MiB、256
+        列。导出报告会包含观测值与原始样本，分享前请检查。
+      </footer>
+    </main>
+    <script>"use strict";(()=>{var L=[",",";","	","|"];var s=e=>document.getElementById(e);function k(e,i,a="text/plain"){let o=document.createElement("a");o.href=URL.createObjectURL(new Blob([i],{type:a})),o.download=e,o.click(),setTimeout(()=>URL.revokeObjectURL(o.href),2e3)}var m=e=>String(e).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");var g=s("file"),v=s("filter"),T=URL.createObjectURL(new Blob([`"use strict";(()=>{var a=[",",";","	","|"];function m(n){let s=!1,t=a.map(()=>0);for(let i of n){if(i==='"'){s=!s;continue}if(s)continue;if(i==="\\r"||i===\`
+\`)break;let e=a.indexOf(i);e>=0&&t[e]++}return a[t.indexOf(Math.max(...t))]}var l=class{state="plain";field="";row=[];skipLF=!1;first=!0;record=1;delimiter;emit;constructor(s,t){if(!a.includes(s))throw Error("\\u65E0\\u6548\\u5206\\u9694\\u7B26");this.delimiter=s,this.emit=t}flush(s){if(this.row.push(this.field),this.field="",this.state="plain",this.row.length>256)throw Error("\\u5355\\u884C\\u8D85\\u8FC7 256 \\u5217");s&&(this.emit(this.row),this.row=[],this.record++)}push(s){for(let t of s)if(!(this.first&&(this.first=!1,t==="\\uFEFF"))&&!(this.skipLF&&(this.skipLF=!1,t===\`
+\`))){if(this.state==="quote")t==='"'?this.state="after":this.field+=t;else if(t===this.delimiter)this.flush(!1);else if(t===\`
+\`||t==="\\r")this.flush(!0),this.skipLF=t==="\\r";else if(t==='"'&&this.state==="after")this.field+='"',this.state="quote";else if(t==='"'&&this.field==="")this.state="quote";else{if(this.state==="after"||t==='"')throw Error("\\u7B2C "+this.record+" \\u6761\\u8BB0\\u5F55\\u7684\\u5F15\\u53F7\\u683C\\u5F0F\\u9519\\u8BEF");this.field+=t}if(this.field.length>65536)throw Error("\\u5355\\u5143\\u683C\\u8D85\\u8FC7 65536 \\u5B57\\u7B26")}}finish(){if(this.state==="quote")throw Error("\\u7B2C "+this.record+" \\u6761\\u8BB0\\u5F55\\u4E2D\\u6709\\u672A\\u95ED\\u5408\\u7684\\u5F15\\u53F7");(this.row.length||this.field!==""||this.state==="after")&&this.flush(!0)}},d=["\\u6570\\u503C","\\u65E5\\u671F","\\u5E03\\u5C14","\\u6587\\u672C"];function p(n){return/^[+-]?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$/.test(n)&&Math.abs(Number(n))<1e100?0:/^\\d{4}-\\d\\d-\\d\\d$/.test(n)&&!isNaN(Date.parse(n))&&new Date(n).toISOString().slice(0,10)===n?1:/^(true|false)$/i.test(n)?2:3}var u=class{name;missing=0;pad=0;limited=!1;counts=[0,0,0,0];min=1/0;max=-1/0;mean=0;m2=0;distinct=new Map;examples=[[],[],[],[],[]];constructor(s){this.name=s}add(s,t){let i=s.trim();s!==i&&this.pad++;let e=i?p(i):4;if(this.examples[e].length<4&&this.examples[e].push({row:t,val:s.slice(0,85)}),!i){this.missing++;return}let r=++this.counts[e];if(e===0){let h=Number(i),o=h-this.mean;this.mean+=o/r,this.m2+=o*(h-this.mean),this.min=Math.min(this.min,h),this.max=Math.max(this.max,h)}this.distinct.has(i)?this.distinct.set(i,this.distinct.get(i)+1):this.distinct.size<512&&i.length<=100?this.distinct.set(i,1):this.limited=!0}result(){let s=this.counts.indexOf(Math.max(...this.counts)),t=this.counts[0],i=this.counts.reduce((e,r)=>e+r,0);return{name:this.name,missing:this.missing,pad:this.pad,types:d.map((e,r)=>({name:e,n:this.counts[r]})),main:i?d[s]:"\\u7A7A\\u5217",mixed:i-this.counts[s],numeric:t?{min:this.min,max:this.max,mean:this.mean,sd:Math.sqrt(Math.max(0,this.m2/t))}:null,examples:this.examples.flatMap((e,r)=>r===s?[]:e.map(h=>({...h,type:d[r]??"\\u7A7A\\u503C"}))),distinct:this.distinct.size,limited:this.limited,top:[...this.distinct].sort((e,r)=>r[1]-e[1]).slice(0,5)}}},f=class{columns=[];rows=0;bad=0;otherWidths=[];warnings=[];read(s){if(!this.columns.length){let t=new Set;this.columns=s.map((i,e)=>{let r=i.trim();return(!r||t.has(r))&&this.warnings.push("\\u7B2C "+(e+1)+" \\u5217"+(r?"\\u5217\\u540D\\u91CD\\u590D":"\\u6CA1\\u6709\\u5217\\u540D")),t.add(r),new u(r.slice(0,120)||"Column "+(e+1))});return}if(this.rows++,s.length!==this.columns.length){this.bad++,this.otherWidths.length<10&&this.otherWidths.push({row:this.rows+1,width:s.length});return}s.forEach((t,i)=>this.columns[i].add(t,this.rows+1))}result(){if(!this.columns.length)throw Error("\\u6587\\u4EF6\\u4E3A\\u7A7A\\uFF0C\\u8BF7\\u68C0\\u67E5\\u5185\\u5BB9");return{rows:this.rows,bad:this.bad,otherWidths:this.otherWidths,warnings:this.warnings,columns:this.columns.map(s=>s.result())}}};function c(){let n=["\\u7801\\u5934\\u5317","\\u9752\\u77F3\\u5DF7","\\u6D77\\u5CB8\\u706F\\u5854","\\u73BB\\u7483\\u623F","\\u897F\\u5824"];return["\\u4F20\\u611F\\u5668,\\u91C7\\u96C6\\u65E5\\u671F,\\u89C2\\u6D4B\\u70B9,\\u6E29\\u5EA6 \\xB0C,\\u6E7F\\u5EA6 %,\\u5728\\u7EBF,\\u5907\\u6CE8",...Array.from({length:2400},(s,t)=>["S-"+(101+t%60),"2026-04-"+String(1+t%30).padStart(2,"0"),n[t%5],t%12===0?"":t%53===0?"\\u8BEF\\u8BFB":(21+7*Math.sin(t/19)).toFixed(2),t%21===0?"":Math.round(65+20*Math.cos(t/36)),t%6!==0,t%4===0?'"\\u9635\\u96E8, \\u590D\\u6D4B"':t%28===1?"  \\u5F85\\u786E\\u8BA4 ":t%19===1?"":"\\u6B63\\u5E38"].join(",")+(t%509===2?",\\u591A\\u4F59\\u503C":""))].join(\`\\r
+\`)}self.onmessage=async n=>{try{let s=n.data.file??new Blob([c()]);if(s.size>128*1024*1024)throw Error("\\u6587\\u4EF6\\u8D85\\u8FC7 128 MiB");let t=n.data.delimiter||m(await s.slice(0,65536).text()),i=new f,e=new l(t,o=>i.read(o)),r=new TextDecoder("utf-8",{fatal:!0}),h=256*1024;for(let o=0;o<s.size;o+=h)e.push(r.decode(await s.slice(o,o+h).arrayBuffer(),{stream:!0})),self.postMessage({progress:Math.min(100,Math.floor((o+h)/s.size*100))});e.push(r.decode()),e.finish(),self.postMessage({report:i.result(),delimiter:t})}catch(s){self.postMessage({error:s.message})}};})();
+`],{type:"text/javascript"})),b,f,h=0,d=e=>e.toLocaleString("en-US",{maximumFractionDigits:3}),E=(e,i)=>i?Math.round(1e3*e/i)/10:0;function M(){if(!f)return;let{rows:e,bad:i,columns:a,warnings:o,otherWidths:l}=f,w=e-i,y=a.reduce((t,r)=>t+r.missing,0);s("metrics").innerHTML=[["记录总数",d(e)],["字段数",a.length],["空值比例",E(y,w*a.length)+"%"],["列数异常",i]].map(([t,r])=>`<div>${t}<b>${r}</b></div>`).join("");let $=a.map((t,r)=>({...t,i:r})).filter(t=>!v.checked||t.missing||t.mixed||t.pad);$.some(t=>t.i===h)||(h=$[0]?.i??-1),s("list").innerHTML='<div class="labels"><span>列名</span><span>主类型</span><span>完整率</span><span>异类值</span></div>'+$.map(t=>{let r=E(w-t.missing,w);return`<button class="data" data-id="${t.i}" aria-pressed="${h===t.i}"><b>${m(t.name)}</b><span>${t.main}</span><span class="bar"><em><i style="width:${r}%"></i></em>${r}%</span><span class="${t.mixed?"warn":""}">${t.mixed}</span></button>`}).join(""),s("list").querySelectorAll("button").forEach(t=>t.onclick=()=>{h=Number(t.dataset.id),M(),s("list").querySelector("[aria-pressed=true]")?.focus({preventScroll:!0})}),s("issues").innerHTML=o.map(t=>"<p>"+m(t)+"</p>").join("")+(i?`<b>${i} 条记录未计入列统计</b><p>${l.map(t=>"第 "+t.row+" 条有 "+t.width+" 列").join("、")}${i>10?"…":""}</p>`:"所有记录列数一致");let n=a[h];if(!n){s("detail").innerHTML="当前筛选没有匹配的列";return}let c=(t,r)=>"<div>"+t+"<b>"+r+"</b></div>",u=n.numeric;s("detail").innerHTML=`<small>FIELD　/　${String(h+1).padStart(2,"0")}</small><h2>${m(n.name)}</h2>
+ <p>${n.types.filter(t=>t.n).map(t=>t.name+" "+d(t.n)).join("　")}　空值 ${n.missing}</p>
+ <div class="summary">${c("首尾空白",n.pad)}${c("非空不同值",n.distinct+(n.limited?"+":""))}${u?c("均值",d(u.mean))+c("总体标准差",d(u.sd))+c("最小值",d(u.min))+c("最大值",d(u.max)):""}</div>
+ <h3>${n.limited?"采样值频次":"高频值"}</h3>
+ ${n.top.map(([t,r])=>`<div class="freq"><span>${m(t)}</span><em><i style="width:${100*r/n.top[0][1]}%"></i></em><b>${r}</b></div>`).join("")}
+ ${n.limited?"<p>只追踪前 512 种不超过 100 字符的值。</p>":""}
+ <h3>异常样本</h3>
+ ${n.examples.map(t=>`<div class="sample"><span>#${t.row}　${t.type}</span><b>${m(t.val||"空白")}</b></div>`).join("")||"<p>未发现空值或异类值</p>"}
+ <p>记录号从表头 1 起算。数值统计仅使用数值单元格。主类型按非空值中最多的一类推断。</p>`}function p(e){b?.terminate(),b=void 0,s("cancel").hidden=!0,s("status").textContent=e}function x(e){p("开始解析…"),s("cancel").hidden=!1;let i=b=new Worker(T),a=s("sep").value;i.onmessage=o=>{if(b!==i)return;let l=o.data;if(l.error){p("导入失败，保留原结果。"+l.error);return}if("progress"in l){s("status").textContent="读取进度 "+l.progress+"%";return}f=l.report,s("name").textContent=e?.name??"海岸气象观测.csv",s("meta").textContent=(e?"本地文件":"合成示例")+"　 /　 UTF-8　 /　 "+["逗号","分号","制表符","竖线"][L.indexOf(l.delimiter)]+"分隔",v.checked=!1,h=e?0:3,M(),p(""),s("export").removeAttribute("disabled")},i.onerror=()=>p("解析进程中断，请缩小文件或换用较新浏览器。"),i.postMessage({file:e,delimiter:e?a==="tab"?"	":a:","})}s("load").onclick=()=>g.click();g.onchange=()=>{let e=g.files?.[0];e&&x(e),g.value=""};s("reset").onclick=()=>x();s("cancel").onclick=()=>p("已取消。");s("export").onclick=()=>{f&&k("columnscope.json",JSON.stringify(f,null,2),"application/json")};v.onchange=M;document.ondragover=e=>e.preventDefault();document.ondrop=e=>{e.preventDefault(),e.dataTransfer?.files[0]&&x(e.dataTransfer.files[0])};x();})();
+</script>
+  </body>
+</html>
